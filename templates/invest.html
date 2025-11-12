@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page active" id="invest-page">
+    <div class="container">
+        <h1 class="page-title">Investment Products</h1>
+        
+        <div class="products-grid">
+            {% for product in products %}
+            <div class="product-card">
+                <div class="product-image">
+                    {% if product.image_filename %}
+                    <img src="{{ url_for('static', filename='images/' + product.image_filename) }}" alt="{{ product.name }}" class="product-img">
+                    {% else %}
+                    <i class="{{ product.image_icon }}"></i>
+                    {% endif %}
+                </div>
+                <div class="product-content">
+                    <h3 class="product-name">{{ product.name }}</h3>
+                    <div class="product-price">${{ "%.2f"|format(product.price) }}</div>
+                    <div class="profit-rate">
+                        <i class="fas fa-chart-line"></i>
+                        Daily Profit: ${{ "%.2f"|format(product.price * product.daily_profit_rate) }} ({{ (product.daily_profit_rate * 100)|int }}%)
+                    </div>
+                    <p class="product-details">{{ product.description }}</p>
+                    <button class="btn btn-primary invest-btn" 
+                            data-product="{{ product.name }}" 
+                            data-price="{{ product.price }}">
+                        Invest Now
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+
+<!-- Payment Prompt Modal -->
+<div class="modal" id="payment-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Complete Your Investment</h2>
+            <button class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="payment-prompt">
+                <div class="payment-icon">
+                    <i class="fas fa-mobile-alt"></i>
+                </div>
+                <div class="payment-amount" id="payment-amount">$0</div>
+                <div class="payment-product" id="payment-product">Product Name</div>
+                
+                <div class="profit-preview">
+                    <i class="fas fa-coins"></i>
+                    Estimated Daily Profit: <strong id="daily-profit-preview">$0</strong>
+                </div>
+                
+                <div class="payment-destination">
+                    <div class="destination-title">Payment Destination</div>
+                    <div class="destination-number">0741212804</div>
+                    <div>CryptoCrest Investments</div>
+                </div>
+                
+                <p class="payment-note">Enter the phone number you want to use for payment. You will receive an M-Pesa prompt on this number to complete your payment to our official number.</p>
+                
+                <div class="form-group">
+                    <label for="payment-phone">Your M-Pesa Number</label>
+                    <input type="tel" id="payment-phone" placeholder="e.g., 0712345678" required>
+                </div>
+                
+                <div class="form-group">
+                    <button class="btn btn-primary" id="send-payment" style="width: 100%;">Send Payment Request</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- M-Pesa Payment Modal -->
+<div class="modal" id="mpesa-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Complete Payment</h2>
+            <button class="modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="payment-prompt">
+                <div class="payment-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="payment-amount" id="mpesa-amount">$0</div>
+                <div class="payment-product" id="mpesa-product">Product Name</div>
+                
+                <div class="profit-preview">
+                    <i class="fas fa-coins"></i>
+                    You will earn: <strong id="mpesa-daily-profit">$0</strong> daily
+                </div>
+                
+                <div class="api-status status-offline">
+                    <span class="status-indicator offline"></span>
+                    <strong>DEMO MODE</strong> - M-Pesa integration required for real payments
+                </div>
+                
+                <div class="payment-destination">
+                    <div class="destination-title">Payment Destination</div>
+                    <div class="destination-number">0741212804</div>
+                    <div>CryptoCrest Investments</div>
+                </div>
+                
+                <p class="payment-note" id="payment-instructions">
+                    <span id="payment-phone-number">0712345678</span> - 
+                    <strong>In real implementation:</strong> M-Pesa prompt would be sent to this number automatically
+                </p>
+                
+                <div class="form-group">
+                    <button class="btn btn-primary" id="simulate-payment" style="width: 100%;">
+                        <i class="fas fa-play-circle"></i> Simulate Payment (Demo)
+                    </button>
+                </div>
+                
+                <div class="form-group">
+                    <button class="btn btn-outline" id="cancel-payment" style="width: 100%;">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        let currentProduct = null;
+        let currentPrice = null;
+
+        // Invest button click
+        document.querySelectorAll('.invest-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentProduct = btn.dataset.product;
+                currentPrice = parseFloat(btn.dataset.price);
+                
+                document.getElementById('payment-amount').textContent = '$' + currentPrice.toFixed(2);
+                document.getElementById('payment-product').textContent = currentProduct;
+                
+                // Calculate and show daily profit preview (20% of investment)
+                const dailyProfit = currentPrice * 0.2;
+                document.getElementById('daily-profit-preview').textContent = '$' + dailyProfit.toFixed(2);
+                
+                document.getElementById('payment-modal').classList.add('active');
+            });
+        });
+
+        // Send payment request
+        document.getElementById('send-payment').addEventListener('click', () => {
+            const phone = document.getElementById('payment-phone').value;
+            
+            if (!phone) {
+                alert('Please enter your M-Pesa number');
+                return;
+            }
+            
+            document.getElementById('mpesa-amount').textContent = '$' + currentPrice.toFixed(2);
+            document.getElementById('mpesa-product').textContent = currentProduct;
+            document.getElementById('payment-phone-number').textContent = phone;
+            
+            // Show daily profit in M-Pesa modal
+            const dailyProfit = currentPrice * 0.2;
+            document.getElementById('mpesa-daily-profit').textContent = '$' + dailyProfit.toFixed(2);
+            
+            document.getElementById('payment-modal').classList.remove('active');
+            document.getElementById('mpesa-modal').classList.add('active');
+        });
+
+        // Simulate payment
+        document.getElementById('simulate-payment').addEventListener('click', async () => {
+            const phone = document.getElementById('payment-phone-number').textContent;
+            
+            try {
+                const response = await fetch('/initiate_payment', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        product_name: currentProduct,
+                        amount: currentPrice,
+                        payment_phone: phone
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Payment simulation successful! Investment recorded. You can now collect daily profits.');
+                    window.location.href = result.redirect;
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error processing payment: ' + error.message);
+            }
+        });
+
+        // Modal close functionality
+        document.querySelectorAll('.modal-close, #cancel-payment').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.modal').forEach(modal => {
+                    modal.classList.remove('active');
+                });
+            });
+        });
+
+        // Close modal when clicking outside
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('active');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
